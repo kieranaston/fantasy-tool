@@ -2,11 +2,15 @@ name: Refresh streamers
 
 on:
   schedule:
-    # Daily ~05:23 ET (09:23 UTC). Off the hour to avoid GitHub cron delays;
-    # runs after the Monday night game's final score lands in nflverse.
+    # Several runs each morning after the Monday night game ends. GitHub often
+    # delays or skips scheduled runs by hours, so extra slots make sure at
+    # least one lands after nflverse posts the final scores. Runs with no
+    # changes commit nothing.
+    - cron: "23 7 * * *"
     - cron: "23 9 * * *"
-    # Backup run ~09:23 ET (13:23 UTC) in case nflverse hadn't posted yet.
+    - cron: "23 11 * * *"
     - cron: "23 13 * * *"
+    - cron: "23 15 * * *"
   workflow_dispatch:
 
 permissions:
