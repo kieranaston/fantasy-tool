@@ -414,7 +414,7 @@ export async function mountKeepersPage() {
         metaById: maps.metaById,
         teams,
         curve,
-      });
+      }).filter((row) => row.pos !== "QB" && row.pos !== "TE");
 
       ctx = {
         chain,
