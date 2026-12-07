@@ -87,8 +87,28 @@ select {
 
 .site-nav-links {
   display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* One row per sport: the sport name leads, its pages follow. */
+.site-nav-group {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.site-nav-label {
+  flex: 0 0 2.75rem;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.site-nav-pages {
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 0.15rem 1.1rem;
 }
 
@@ -215,7 +235,7 @@ select {
     font-size: 0.85rem;
   }
 
-  .site-nav-links {
+  .site-nav-pages {
     gap: 0.1rem 0.85rem;
   }
 
@@ -1396,4 +1416,166 @@ table.draft-table > thead > tr > th {
   border: 1px solid #111827;
 }
 
+/* Sport sections + NHL chart pages. */
+.home-section-title {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.1rem;
+}
 
+.chart-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.chart-toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.data-credit {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* NHL team dashboard. */
+.team-picker,
+.team-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.team-picker .def-updated {
+  margin-left: auto;
+}
+
+.team-picker select {
+  height: var(--control-h);
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius);
+  padding-left: 0.5rem;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.team-head {
+  margin: 0.75rem 0;
+}
+
+.team-body h2 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.team-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.team-tile,
+.team-callout {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.7rem;
+}
+
+.team-tile-label,
+.team-tile-sub,
+.team-note,
+.team-metric-name span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.team-tile-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.team-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0 1.5rem;
+}
+
+.team-profile,
+.team-callout ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 3.5rem minmax(3rem, 1fr) 2.75rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.team-metric-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.team-metric-value,
+.team-metric-rank {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.team-metric-rank {
+  font-weight: 700;
+}
+
+.team-metric-bar {
+  height: 0.55rem;
+  background: #f3f4f6;
+}
+
+.team-metric-bar i {
+  display: block;
+  height: 100%;
+  background: #9ca3af;
+}
+
+.team-metric--strong .team-metric-bar i {
+  background: var(--accent);
+}
+
+.team-metric--weak .team-metric-bar i {
+  background: #d97706;
+}
+
+.team-callout {
+  margin-bottom: 0.5rem;
+  border-left: 3px solid var(--accent);
+}
+
+.team-callout + .team-callout {
+  border-left-color: #d97706;
+}
+
+.team-callout h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.team-callout p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .team-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

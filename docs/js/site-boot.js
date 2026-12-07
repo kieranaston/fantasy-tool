@@ -9,7 +9,7 @@ if ("serviceWorker" in navigator) {
       Promise.all(regs.map((r) => r.unregister()))
     );
   } else {
-    const swPath = window.location.pathname.includes("/tables/") ? "../sw.js" : "./sw.js";
+    const swPath = new URL("../sw.js", import.meta.url).pathname;
     navigator.serviceWorker.register(swPath).catch(() => {});
   }
 }

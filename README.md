@@ -2,7 +2,7 @@
 
 **Live site: https://kieranaston.github.io/fantasy-tool/**
 
-A fantasy football reference site that picks weekly waiver streamers, shows draft ADP, assists live drafts, and ranks keepers. A Python pipeline builds the data each day and publishes it as JSON to a static site on GitHub Pages. No server needed.
+A sports stats hub. The NFL section picks weekly fantasy waiver streamers, shows draft ADP, assists live drafts, and ranks keepers. The NHL section has league charts and team dashboards. A Python pipeline builds the data each day and publishes it as JSON to a static site on GitHub Pages. No server needed.
 
 ## Screenshots
 
@@ -31,6 +31,13 @@ A fantasy football reference site that picks weekly waiver streamers, shows draf
 
 **Keepers**: ranks a Sleeper league's keepers by FantasyCalc value minus the value of the pick at the cost round, with two-year eligibility rules.
 
+## NHL
+
+- **Overview**: league charts for 5-on-5 play, finishing and goaltending, and special teams.
+- **Teams**: a dashboard per team with its record, league ranks in seven areas, and strengths and needs (top and bottom 10).
+
+Advanced stats are from [MoneyPuck.com](https://moneypuck.com) (free for non-commercial use with credit). Records and special teams are from the NHL's data feeds.
+
 ## How it works
 
 ```
@@ -47,6 +54,7 @@ Data comes from Sleeper (players, projections, ADP, leagues), nflverse and ffopp
 |----------|----------|
 | Refresh streamers | Daily 15:00 UTC |
 | Refresh player values | Daily 14:00 UTC |
+| Refresh NHL | Daily 10:37 UTC |
 | Refresh ADP | Manual only |
 
 ## Run locally
@@ -58,6 +66,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e .
 
 python -m src.run_streamers
+python -m src.run_nhl               # NHL data → docs/data/nhl/
 python -m src.run_adp              # manual; season ADP is frozen unless needed
 python -m src.run_fp_rankings      # optional: FantasyPros CSV → docs/data/draft/
 python -m src.run_trade_values     # FantasyCalc trade values → docs/data/trade/

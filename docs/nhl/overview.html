@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>NHL Overview</title>
+    <link rel="stylesheet" href="../css/site.css?v=106" />
+  </head>
+  <body>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="../index.html" class="site-brand">Stats Hub</a>
+      <div class="site-nav-links">
+        <div class="site-nav-group">
+          <span class="site-nav-label">NFL</span>
+          <div class="site-nav-pages">
+          <a href="../tables/def.html">DEF</a>
+          <a href="../tables/kickers.html">Kickers</a>
+          <a href="../tables/qb.html">QBs</a>
+          <a href="../tables/rb.html">RBs</a>
+          <a href="../tables/wr.html">WRs</a>
+          <a href="../tables/te.html">TEs</a>
+          <a href="../tables/adp.html">ADP</a>
+          <a href="../tables/draft.html">Draft</a>
+          <a href="../tables/keepers.html">Keepers</a>
+          </div>
+        </div>
+        <div class="site-nav-group">
+          <span class="site-nav-label">NHL</span>
+          <div class="site-nav-pages">
+          <a href="overview.html" class="is-active" aria-current="page">Overview</a>
+          <a href="teams.html">Teams</a>
+          </div>
+        </div>
+      </div>
+    </nav>
+    <main class="site-main">
+      <div class="container container--wide">
+        <div id="nhl-overview"></div>
+        <p class="data-credit">
+          Data from <a href="https://moneypuck.com">MoneyPuck.com</a> and the NHL.
+        </p>
+      </div>
+    </main>
+
+    <script type="module" src="../js/site-boot.js?v=16"></script>
+    <script type="module">
+      import { mountPage } from "../js/config.js?v=17";
+      import { mountNhlOverviewPage } from "../js/nhl-overview.js?v=1";
+      mountPage(mountNhlOverviewPage, "nhl-overview");
+    </script>
+  </body>
+</html>

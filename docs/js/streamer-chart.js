@@ -43,7 +43,8 @@ export function chartTitleHead(title, data, formatUpdated) {
 
 /** Projection + axis notes rendered under the chart. */
 export function chartMetaFoot(data) {
-  return `${projectionPoolHead(data)}${axisFormulaHead(data)}`;
+  const note = data.note ? `<p class="def-formula">${escapeHtml(data.note)}</p>` : "";
+  return `${note}${projectionPoolHead(data)}${axisFormulaHead(data)}`;
 }
 
 /** QB/RB/WR/TE: usage (xFP/G) vs efficiency (FPOE/G), split at the medians. */
@@ -86,7 +87,7 @@ export function xfpVsActualOpts() {
 }
 
 /** Shared streamer page shell: title, chart + rank list, meta under chart. */
-export function chartPageShell(title, data, formatUpdated, ariaLabel) {
+export function chartPageShell(title, data, formatUpdated, ariaLabel, nameHeader = "Player") {
   return `
     <div class="def-chart-head">
       ${chartTitleHead(title, data, formatUpdated)}
@@ -104,7 +105,7 @@ export function chartPageShell(title, data, formatUpdated, ariaLabel) {
         <div class="def-quad-filters" hidden></div>
         <div class="def-rank-cols" aria-hidden="true">
           <span class="def-rank-col def-rank-col--num">#</span>
-          <span class="def-rank-col def-rank-col--name">Player</span>
+          <span class="def-rank-col def-rank-col--name">${escapeHtml(nameHeader)}</span>
           <span class="def-rank-col def-rank-col--x">X</span>
           <span class="def-rank-col def-rank-col--y">Y</span>
         </div>
@@ -142,9 +143,10 @@ function chartGuides(data, teams, opts) {
 }
 
 /** Which median box a point sits in. Ties on a line count as the high side. */
-function quadrantKey(x, y, medX, medY) {
+function quadrantKey(x, y, medX, medY, yReverse = false) {
   const highX = x >= medX;
-  const highY = y >= medY;
+  // "High" means the top half of the plot, which a reversed axis flips.
+  const highY = yReverse ? y <= medY : y >= medY;
   if (highY && highX) return "topRight";
   if (highY) return "topLeft";
   if (highX) return "bottomRight";
@@ -291,7 +293,7 @@ export function mountStreamerBoard(root, {
     return false;
   }
 
-  root.innerHTML = chartPageShell(title, data, formatUpdated, ariaLabel);
+  root.innerHTML = chartPageShell(title, data, formatUpdated, ariaLabel, chartOpts.nameHeader);
 
   let selectedId = null;
   let activeQuad = "";
@@ -302,7 +304,7 @@ export function mountStreamerBoard(root, {
   const guides = chartGuides(data, teams, chartOpts);
   const quads = labeledQuadrants(chartOpts);
 
-  const quadOf = (row) => quadrantKey(row.x, row.y, guides.medX, guides.medY);
+  const quadOf = (row) => quadrantKey(row.x, row.y, guides.medX, guides.medY, chartOpts.yReverse);
   const visibleRanked = () =>
     activeQuad ? ranked.filter((row) => quadOf(row) === activeQuad) : ranked;
 
@@ -506,6 +508,10 @@ function markerSizes(size) {
  * @param {{topLeft?:string,topRight?:string,bottomLeft?:string,bottomRight?:string}} [opts.quadrantLabels]
  * @param {number} [opts.xSign] +1 / -1 for ranking toward the good corner
  * @param {number} [opts.ySign] +1 / -1 for ranking toward the good corner
+ * @param {(t:object)=>string} [opts.pointHref] makes each marker a link
+ * @param {number} [opts.padLeft] extra room for wide Y tick labels
+ * @param {boolean} [opts.yReverse] put low Y values at the top
+ * @param {string} [opts.nameHeader] side list column header
  * @param {string|null} [opts.selectedId] player_id or team to highlight
  */
 export function drawStreamerChart(svg, data, opts) {
@@ -523,6 +529,7 @@ export function drawStreamerChart(svg, data, opts) {
   const PAD = quads
     ? { top: 56, right: BASE_PAD.right, bottom: 62, left: BASE_PAD.left }
     : { ...BASE_PAD };
+  if (opts.padLeft) PAD.left = opts.padLeft;
   const innerW = width - PAD.left - PAD.right;
   const innerH = height - PAD.top - PAD.bottom;
 
@@ -561,7 +568,8 @@ export function drawStreamerChart(svg, data, opts) {
   const yTicks = yAxis.ticks;
 
   const x = scaleLinear(xDom, [PAD.left, PAD.left + innerW]);
-  const y = scaleLinear(yDom, [PAD.top + innerH, PAD.top]);
+  const yRange = [PAD.top + innerH, PAD.top];
+  const y = scaleLinear(yDom, opts.yReverse ? yRange.reverse() : yRange);
 
   const medXKey = opts.medianXKey || opts.xKey;
   const medYKey = opts.medianYKey || opts.yKey;
@@ -665,17 +673,25 @@ export function drawStreamerChart(svg, data, opts) {
     const id = playerId(t) || `row-${i}`;
     const inQuad =
       !activeQuad ||
-      quadrantKey(Number(t[opts.xKey]), Number(t[opts.yKey]), medX, medY) ===
+      quadrantKey(
+        Number(t[opts.xKey]),
+        Number(t[opts.yKey]),
+        medX,
+        medY,
+        opts.yReverse
+      ) ===
         activeQuad;
     const isFocus = selectedId != null && id === selectedId;
     const isDim = !inQuad || (selectedId != null && !isFocus);
     const cls = ["def-point", isFocus ? "is-focus" : "", isDim ? "is-dim" : ""]
       .filter(Boolean)
       .join(" ");
+    const href = opts.pointHref?.(t);
     return {
       id,
       isFocus,
       html: `
+        ${href ? `<a href="${escapeHtml(href)}">` : ""}
         <g class="${cls}" data-player-id="${escapeHtml(id)}" transform="translate(${cx}, ${cy})">
           <title>${escapeHtml(opts.tooltip(t))}</title>
           <image
@@ -687,6 +703,7 @@ export function drawStreamerChart(svg, data, opts) {
           />
           <text class="def-matchup" x="0" y="${logo / 2 + 4}" text-anchor="middle" dominant-baseline="hanging">${escapeHtml(label)}</text>
         </g>
+        ${href ? "</a>" : ""}
       `,
     };
   });

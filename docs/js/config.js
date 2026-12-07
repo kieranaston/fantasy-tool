@@ -29,10 +29,8 @@ function formatUpdated(isoString) {
 
 /** Resolve a path relative to docs/data/. */
 function dataPath(relativePath) {
-  const base = window.location.pathname.includes("/tables/")
-    ? "../data"
-    : "./data";
-  return `${base}/${relativePath}`;
+  // Resolved from this module, so it works from any page folder.
+  return new URL(`../data/${relativePath}`, import.meta.url).href;
 }
 
 /** Fetch and parse a JSON file from docs/data/. */

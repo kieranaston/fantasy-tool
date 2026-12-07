@@ -1,5 +1,5 @@
 import { fetchJSON, formatUpdated, revealPage } from "./config.js";
-import { mountStreamerBoard, xfpVsActualOpts } from "./streamer-chart.js?v=14";
+import { mountStreamerBoard, xfpVsActualOpts } from "./streamer-chart.js?v=17";
 
 export async function mountQbStreamersPage() {
   const root = document.getElementById("qb-streamers");
