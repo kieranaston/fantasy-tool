@@ -40,8 +40,19 @@ def load_standings(year: int) -> list[dict]:
 def load_team_report(year: int, report: str) -> list[dict]:
     """NHL team report ("summary", "penaltykill"), tagged with ``team`` codes."""
     codes = {t["id"]: t["triCode"] for t in _get(f"{NHL_API}/team").json()["data"]}
+    season = f"{year}{year + 1}"
+    # The NHL API rejects requests that don't match its strict shape: a season
+    # range (not a single season), game type first, and all the paging/sort
+    # fields. Missing or reordered pieces return a 400 "Unsupported request".
     rows = _get(
         f"{NHL_API}/team/{report}",
-        {"cayenneExp": f"seasonId={year}{year + 1} and gameTypeId=2"},
+        {
+            "isAggregate": "false",
+            "isGame": "false",
+            "start": 0,
+            "limit": 50,
+            "sort": '[{"property":"teamId","direction":"ASC"}]',
+            "cayenneExp": f"gameTypeId=2 and seasonId<={season} and seasonId>={season}",
+        },
     ).json()["data"]
     return [{**row, "team": codes[row["teamId"]]} for row in rows]
