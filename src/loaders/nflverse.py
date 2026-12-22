@@ -1030,6 +1030,20 @@ def resolve_target_week(games: list[dict[str, Any]], season: int) -> int:
     return max(by_week)
 
 
+def team_bye_weeks(games: list[dict[str, Any]], season: int) -> dict[str, int]:
+    """Each team's bye: the regular-season week it has no game."""
+    played: dict[str, set[int]] = {}
+    weeks: set[int] = set()
+    for g in games:
+        if g.get("season") != season or g.get("game_type") != "REG":
+            continue
+        week = int(g["week"])
+        weeks.add(week)
+        for team in (g["away_team"], g["home_team"]):
+            played.setdefault(str(team), set()).add(week)
+    return {team: min(weeks - seen) for team, seen in played.items() if weeks - seen}
+
+
 def implied_team_totals(spread_line: float, total_line: float) -> tuple[float, float]:
     """Return (away_implied, home_implied).
 

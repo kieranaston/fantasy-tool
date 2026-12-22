@@ -26,7 +26,9 @@ self.addEventListener("fetch", (event) => {
     fetch(req)
       .then((res) => {
         if (res.ok) {
-          caches.open(CACHE).then((cache) => cache.put(req, res.clone()));
+          // Clone now: the page consumes the body before the cache opens.
+          const copy = res.clone();
+          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(req, copy)));
         }
         return res;
       })

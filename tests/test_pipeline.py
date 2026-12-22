@@ -107,3 +107,14 @@ def test_published_adp_board_json_shape() -> None:
         row = payload["players"][0]
         assert "sleeper_id" in row
         assert "adp" in row
+
+
+def test_team_bye_weeks():
+    from src.loaders.nflverse import team_bye_weeks
+
+    def game(week, away, home):
+        teams = {"away_team": away, "home_team": home}
+        return {"season": 2026, "game_type": "REG", "week": week, **teams}
+
+    games = [game(1, "A", "B"), game(2, "A", "C"), game(3, "B", "C")]
+    assert team_bye_weeks(games, 2026) == {"A": 3, "B": 2, "C": 1}
