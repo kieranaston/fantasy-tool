@@ -18,6 +18,8 @@ from src.loaders.nflverse import (
     espn_logo_url,
     fetch_schedules,
     load_roster_teams,
+    pass_epa_allowed_adjusted,
+    position_points_allowed,
     position_season_xfp,
     resolve_target_week,
 )
@@ -61,6 +63,79 @@ SKILL_MIN_TOTAL_POINTS = {
 }
 SKILL_FLOOR_MULTIPLIER = 0.0
 
+# Pseudo-games of average production blended into each defense's season-to-date
+# mean, so two games of data can't swing a score early in the season.
+MATCHUP_SHRINK_GAMES = 2
+
+# Positions whose matchup also weighs the opposing pass defense (pass EPA/play
+# allowed, adjusted for the offense faced). Backtested 2021-25 against a
+# player's points minus his own trailing 5-game average: for QB/WR/TE the blend
+# beat points-allowed alone, and for RB (a running-game position) it did not.
+# Plain points allowed, unadjusted for opponent, was the weakest version.
+MATCHUP_USES_PASS_EPA = {"QB": True, "RB": False, "WR": True, "TE": True}
+
+
+def _zscores(values: dict[str, float]) -> dict[str, float]:
+    vals = list(values.values())
+    mu = sum(vals) / len(vals)
+    sd = (sum((v - mu) ** 2 for v in vals) / len(vals)) ** 0.5 or 1.0
+    return {k: (v - mu) / sd for k, v in values.items()}
+
+
+def _shrunk_means(
+    rows: list[dict[str, Any]], key: str, shrink: float
+) -> dict[str, float]:
+    by_def: dict[str, list[float]] = {}
+    for row in rows:
+        team = canonical_team(row.get("defense"))
+        if team and row.get(key) is not None:
+            by_def.setdefault(team, []).append(float(row[key]))
+    return {
+        team: sum(vals) / (len(vals) + shrink) for team, vals in by_def.items()
+    }
+
+
+def defense_matchup_scores(
+    allowed: list[dict[str, Any]],
+    *,
+    pass_epa: list[dict[str, Any]] | None = None,
+    shrink: float = MATCHUP_SHRINK_GAMES,
+) -> dict[str, dict[str, Any]]:
+    """Score every defense against one position, softest first.
+
+    ``allowed`` holds one row per defense-game with ``over_norm`` (points the
+    defense gave up beyond what those players usually score). ``pass_epa``
+    optionally adds ``epa_adj`` rows. With both, the score is the sum of the
+    two standardized season-to-date means; otherwise it is points alone.
+
+    Returns ``{team: {"pts", "rank", "games"}}``: ``pts`` is points per game
+    allowed beyond the norm (positive = softer), ``rank`` is 1 for the softest.
+    Empty when there is no data yet.
+    """
+    over = _shrunk_means(allowed, "over_norm", shrink)
+    if not over:
+        return {}
+    score = dict(over)
+    epa = _shrunk_means(pass_epa or [], "epa_adj", shrink)
+    shared = [t for t in over if t in epa]
+    if len(shared) >= 8:
+        zo = _zscores({t: over[t] for t in shared})
+        ze = _zscores({t: epa[t] for t in shared})
+        score = {t: zo[t] + ze[t] for t in shared}
+    games = {
+        team: sum(1 for r in allowed if canonical_team(r.get("defense")) == team)
+        for team in score
+    }
+    ordered = sorted(score, key=lambda t: score[t], reverse=True)
+    return {
+        team: {
+            "pts": round(over[team], 2),
+            "rank": ordered.index(team) + 1,
+            "games": games[team],
+        }
+        for team in score
+    }
+
 
 def build_skill_matchup_board(
     position: str,
@@ -72,6 +147,8 @@ def build_skill_matchup_board(
     player_rows: list[dict[str, Any]] | None = None,
     roster_teams: dict[str, str] | None = None,
     max_players: int | None = None,
+    points_allowed: list[dict[str, Any]] | None = None,
+    pass_epa: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Assemble a weekly position board (QB/RB/WR/TE).
 
@@ -79,6 +156,12 @@ def build_skill_matchup_board(
     (expected points per game and points over expected). Stats are the last
     ``SKILL_WINDOW_WEEKS`` calendar weeks this season before the slate, so a
     player who has not played recently ages off the chart.
+
+    Each player also carries a matchup score for the week's opponent (see
+    ``defense_matchup_scores``). It colours the name on the chart and does not
+    affect who makes the board or the ranking. When ``player_rows`` is injected
+    (tests) the matchup is skipped unless ``points_allowed`` is passed too, so
+    nothing touches the network.
     """
     position = position.upper()
     if max_players is None:
@@ -94,6 +177,7 @@ def build_skill_matchup_board(
         week = resolve_target_week(games, season)
     if roster_teams is None:
         roster_teams = load_roster_teams(season)
+    injected_rows = player_rows is not None
     if player_rows is None:
         player_rows = position_season_xfp(
             stats_season,
@@ -102,6 +186,23 @@ def build_skill_matchup_board(
             window=SKILL_WINDOW_WEEKS,
             roster_teams=roster_teams,
         )
+
+    uses_epa = MATCHUP_USES_PASS_EPA.get(position, False)
+    if points_allowed is None and not injected_rows:
+        try:
+            points_allowed = position_points_allowed(
+                stats_season, position, before_week=week
+            )
+        except (FileNotFoundError, OSError):
+            points_allowed = None
+    if uses_epa and pass_epa is None and points_allowed and not injected_rows:
+        try:
+            pass_epa = pass_epa_allowed_adjusted(stats_season, before_week=week)
+        except (FileNotFoundError, OSError, ValueError):
+            pass_epa = None
+    defense_scores = defense_matchup_scores(
+        points_allowed or [], pass_epa=pass_epa if uses_epa else None
+    )
 
     matchups: dict[str, tuple[str, bool, str]] = {}
     for g in games:
@@ -129,6 +230,7 @@ def build_skill_matchup_board(
         xfpts = round(float(row["xfpts"]), 2)
         actual = round(float(row["fantasy_points"]), 2)
         fpoe = round(float(row["fpoe"]) if "fpoe" in row else actual - xfpts, 2)
+        score = defense_scores.get(opp) if opp else None
         players.append(
             {
                 "player_id": row["player_id"],
@@ -138,6 +240,8 @@ def build_skill_matchup_board(
                 "opponent": opp,
                 "home": is_home,
                 "matchup_label": matchup_label,
+                "matchup_pts": score["pts"] if score else None,
+                "matchup_rank": score["rank"] if score else None,
                 "xfpts": xfpts,
                 "fantasy_points": actual,
                 "fpoe": fpoe,
@@ -215,6 +319,17 @@ def build_skill_matchup_board(
         ),
         "y_formula": (
             "points over expected per game = actual half-PPR/G − expected half-PPR/G"
+        ),
+        "matchup_formula": (
+            f"Name colour: opponent's matchup rank vs {position}s, season to date "
+            + (
+                "(half-PPR points allowed beyond each player's norm + "
+                "opponent-adjusted pass EPA/play)"
+                if uses_epa and pass_epa
+                else "(half-PPR points allowed beyond each player's norm)"
+            )
+            if defense_scores
+            else ""
         ),
         "source": "sleeper_projections_ffopportunity",
         "medians": {

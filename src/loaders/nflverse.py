@@ -1044,6 +1044,97 @@ def team_bye_weeks(games: list[dict[str, Any]], season: int) -> dict[str, int]:
     return {team: min(weeks - seen) for team, seen in played.items() if weeks - seen}
 
 
+def position_points_allowed(
+    season: int,
+    position: str,
+    *,
+    before_week: int,
+    cache_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Points each defense allowed to ``position`` beyond what its players usually score.
+
+    One row per defense-game. ``over_norm`` sums, over every player at the
+    position, that game's half-PPR points minus the player's own average in
+    earlier games (players with fewer than 3 earlier games are skipped). That
+    keeps a defense from looking soft just because it drew a great offense.
+    Regular-season weeks before ``before_week`` only, so a matchup score never
+    sees the game it is meant to describe.
+    """
+    df = pl.read_parquet(fetch_player_week_stats(season, cache_dir=cache_dir))
+    games = (
+        df.filter(
+            (pl.col("season_type") == "REG")
+            & (pl.col("position") == position.upper())
+            & pl.col("opponent_team").is_not_null()
+        )
+        .with_columns((pl.col("fantasy_points") + 0.5 * pl.col("receptions")).alias("half"))
+        .sort("player_id", "week")
+        .with_columns(
+            (pl.col("half").cum_count().over("player_id") - 1).alias("prior_n"),
+            (
+                (pl.col("half").cum_sum().over("player_id") - pl.col("half"))
+                / (pl.col("half").cum_count().over("player_id") - 1)
+            ).alias("norm"),
+        )
+        .filter((pl.col("prior_n") >= 3) & (pl.col("week") < before_week))
+        .with_columns((pl.col("half") - pl.col("norm")).alias("over"))
+        .group_by(["opponent_team", "week"])
+        .agg(pl.col("over").sum().alias("over_norm"))
+    )
+    return [
+        {
+            "defense": str(r["opponent_team"]),
+            "week": int(r["week"]),
+            "over_norm": float(r["over_norm"]),
+        }
+        for r in games.iter_rows(named=True)
+    ]
+
+
+def pass_epa_allowed_adjusted(
+    season: int,
+    *,
+    before_week: int,
+    cache_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Opponent-adjusted pass EPA/play each defense allowed, one row per game.
+
+    ``epa_adj`` is the defense's game EPA per pass play minus the offense's own
+    average in its earlier games, so a good passing team doesn't make a defense
+    look bad. Weeks before ``before_week`` only; an offense's first game has no
+    baseline and is skipped.
+    """
+    df = _load_reg_pbp([season], ["posteam", "defteam", "pass", "epa"], cache_dir=cache_dir)
+    games = (
+        df.filter(
+            (pl.col("pass") == 1)
+            & pl.col("epa").is_not_null()
+            & pl.col("posteam").is_not_null()
+            & pl.col("defteam").is_not_null()
+        )
+        .group_by(["posteam", "defteam", "week"])
+        .agg(pl.col("epa").mean().alias("epa"))
+        .sort("posteam", "week")
+        .with_columns(
+            (
+                (pl.col("epa").cum_sum().over("posteam") - pl.col("epa"))
+                / (pl.col("epa").cum_count().over("posteam") - 1)
+            ).alias("off_norm")
+        )
+        .filter(pl.col("off_norm").is_not_null() & pl.col("off_norm").is_finite())
+        .filter(pl.col("week") < before_week)
+        .with_columns((pl.col("epa") - pl.col("off_norm")).alias("epa_adj"))
+    )
+    return [
+        {
+            "defense": str(r["defteam"]),
+            "week": int(r["week"]),
+            "epa_adj": float(r["epa_adj"]),
+        }
+        for r in games.iter_rows(named=True)
+    ]
+
+
 def implied_team_totals(spread_line: float, total_line: float) -> tuple[float, float]:
     """Return (away_implied, home_implied).
 

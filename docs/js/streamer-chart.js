@@ -41,10 +41,46 @@ export function chartTitleHead(title, data, formatUpdated) {
   `;
 }
 
+/** Name colour for the opponent's matchup: neutral mid-pack, green soft, red tough. */
+const MATCHUP_NEUTRAL = [17, 24, 39];
+const MATCHUP_SOFT = [21, 128, 61];
+const MATCHUP_TOUGH = [185, 28, 28];
+
+/**
+ * Colour for a player's name from the opponent's rank against the position
+ * (1 = softest of 32). The middle of the pack stays neutral so only real
+ * advantages and disadvantages stand out. Returns "" when there is no matchup.
+ */
+export function matchupColor(t) {
+  const rank = Number(t?.matchup_rank);
+  if (t?.matchup_rank == null || !Number.isFinite(rank)) return "";
+  const strength = Math.max(-1, Math.min(1, (16.5 - rank) / 15.5));
+  const amount = Math.max(0, (Math.abs(strength) - 0.2) / 0.8);
+  if (amount === 0) return "";
+  const target = strength > 0 ? MATCHUP_SOFT : MATCHUP_TOUGH;
+  const mix = MATCHUP_NEUTRAL.map((c, i) => Math.round(c + (target[i] - c) * amount));
+  return `rgb(${mix.join(",")})`;
+}
+
+function matchupText(t) {
+  if (t?.matchup_rank == null || t?.matchup_pts == null) return "";
+  const pts = Number(t.matchup_pts);
+  const sign = pts > 0 ? "+" : "";
+  return ` · matchup #${t.matchup_rank} softest (${sign}${pts.toFixed(1)} pts/g vs norm)`;
+}
+
+/** Legend for the name colouring, shown only when the board carries matchups. */
+export function matchupLegend(data) {
+  if (!data.matchup_formula) return "";
+  return `<p class="def-formula">${escapeHtml(data.matchup_formula)} ·
+    <span class="def-matchup-key def-matchup-key--soft">soft</span> /
+    <span class="def-matchup-key def-matchup-key--tough">tough</span></p>`;
+}
+
 /** Projection + axis notes rendered under the chart. */
 export function chartMetaFoot(data) {
   const note = data.note ? `<p class="def-formula">${escapeHtml(data.note)}</p>` : "";
-  return `${note}${projectionPoolHead(data)}${axisFormulaHead(data)}`;
+  return `${note}${projectionPoolHead(data)}${axisFormulaHead(data)}${matchupLegend(data)}`;
 }
 
 /** QB/RB/WR/TE: usage (xFP/G) vs efficiency (FPOE/G), split at the medians. */
@@ -58,6 +94,7 @@ export function xfpVsActualOpts() {
     xKey: "xfpts",
     yKey: "fpoe",
     labelKey: "last_name",
+    labelColor: matchupColor,
     guideXKey: "xfpts",
     guideYKey: "fpoe",
     // Must mirror SKILL_CHART_*_WEIGHT in src/def_streamers/projection_pool.py.
@@ -82,7 +119,7 @@ export function xfpVsActualOpts() {
       bottomRight: "High xFP · −FPOE",
     },
     tooltip: (t) =>
-      `${t.player_name} (${t.team}) ${t.matchup_label} · ${points(t.xfpts)} xFP/g · ${signed(t.fpoe)} FPOE/g · ${t.games}g`,
+      `${t.player_name} (${t.team}) ${t.matchup_label} · ${points(t.xfpts)} xFP/g · ${signed(t.fpoe)} FPOE/g · ${t.games}g${matchupText(t)}`,
   };
 }
 
@@ -248,6 +285,8 @@ function renderRankList(listEl, ranked, opts, selectedId) {
         ? ` <span class="def-rank-team">${escapeHtml(team)}</span>`
         : "";
       const selected = selectedId && row.id === selectedId;
+      const tone = opts.labelColor?.(t);
+      const nameStyle = tone ? ` style="color:${tone};font-weight:600"` : "";
       return `
         <button
           type="button"
@@ -257,7 +296,7 @@ function renderRankList(listEl, ranked, opts, selectedId) {
           aria-selected="${selected ? "true" : "false"}"
         >
           <span class="def-rank-num">${i + 1}</span>
-          <span class="def-rank-name">${escapeHtml(name)}${teamHtml}</span>
+          <span class="def-rank-name"${nameStyle}>${escapeHtml(name)}${teamHtml}</span>
           <span class="def-rank-x" title="${escapeHtml(xLabel)}">${escapeHtml(xFormat(row.x))}</span>
           <span class="def-rank-y" title="${escapeHtml(yLabel)}">${escapeHtml(yFormat(row.y))}</span>
         </button>
@@ -670,6 +709,8 @@ export function drawStreamerChart(svg, data, opts) {
     const cx = x(t[opts.xKey]);
     const cy = y(t[opts.yKey]);
     const label = t[labelKey] || "";
+    const labelTone = opts.labelColor?.(t);
+    const labelStyle = labelTone ? ` style="fill:${labelTone};font-weight:700"` : "";
     const id = playerId(t) || `row-${i}`;
     const inQuad =
       !activeQuad ||
@@ -701,7 +742,7 @@ export function drawStreamerChart(svg, data, opts) {
             width="${logo}"
             height="${logo}"
           />
-          <text class="def-matchup" x="0" y="${logo / 2 + 4}" text-anchor="middle" dominant-baseline="hanging">${escapeHtml(label)}</text>
+          <text class="def-matchup"${labelStyle} x="0" y="${logo / 2 + 4}" text-anchor="middle" dominant-baseline="hanging">${escapeHtml(label)}</text>
         </g>
         ${href ? "</a>" : ""}
       `,

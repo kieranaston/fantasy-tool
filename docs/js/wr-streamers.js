@@ -1,5 +1,5 @@
 import { fetchJSON, formatUpdated, revealPage } from "./config.js";
-import { mountStreamerBoard, xfpVsActualOpts } from "./streamer-chart.js?v=17";
+import { mountStreamerBoard, xfpVsActualOpts } from "./streamer-chart.js?v=18";
 
 export async function mountWrStreamersPage() {
   const root = document.getElementById("wr-streamers");

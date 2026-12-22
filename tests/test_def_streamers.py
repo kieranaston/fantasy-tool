@@ -791,3 +791,93 @@ def test_qb_roster_remap_picks_current_team() -> None:
     murray = next(p for p in board["players"] if p["last_name"] == "Murray")
     assert murray["team"] == "MIN"
     assert murray["matchup_label"] == "vs CHI"
+
+
+def test_defense_matchup_scores_rank_soft_defense_first() -> None:
+    from src.def_streamers.skill_matchup import defense_matchup_scores
+
+    allowed = [
+        {"defense": "AAA", "week": 1, "over_norm": 3.0},
+        {"defense": "AAA", "week": 2, "over_norm": 3.0},
+        {"defense": "BBB", "week": 1, "over_norm": 0.0},
+        {"defense": "BBB", "week": 2, "over_norm": 0.0},
+        {"defense": "CCC", "week": 1, "over_norm": -3.0},
+        {"defense": "CCC", "week": 2, "over_norm": -3.0},
+    ]
+    scores = defense_matchup_scores(allowed, shrink=0)
+    assert scores["AAA"]["rank"] == 1
+    assert scores["CCC"]["rank"] == 3
+    assert scores["AAA"]["pts"] == 3.0
+    assert scores["CCC"]["pts"] == -3.0
+    assert defense_matchup_scores([]) == {}
+
+
+def test_defense_matchup_scores_blend_pass_epa() -> None:
+    from src.def_streamers.skill_matchup import defense_matchup_scores
+
+    teams = [f"T{i:02d}" for i in range(10)]
+    # T00 and T01 tie on points; pass EPA says T01 is the softer pass defense.
+    allowed = [
+        {"defense": t, "week": 1, "over_norm": 1.0 if i < 2 else 0.0}
+        for i, t in enumerate(teams)
+    ]
+    epa = [
+        {"defense": t, "week": 1, "epa_adj": 0.3 if i == 1 else 0.0}
+        for i, t in enumerate(teams)
+    ]
+    blended = defense_matchup_scores(allowed, pass_epa=epa, shrink=0)
+    assert blended["T01"]["rank"] == 1
+    assert blended["T00"]["rank"] == 2
+
+
+def test_skill_board_adds_matchup_score_to_players() -> None:
+    from src.def_streamers.rb_board import build_rb_board
+
+    games = [
+        {
+            "season": 2026,
+            "game_type": "REG",
+            "week": 4,
+            "away_team": "NE",
+            "home_team": "SEA",
+            "away_score": None,
+            "home_score": None,
+            "spread_line": 3.0,
+            "total_line": 44.5,
+        }
+    ]
+    player_rows = [
+        {
+            "player_id": "1",
+            "player_name": "Kenneth Walker III",
+            "last_name": "Walker",
+            "team": "SEA",
+            "xfpts": 32.5,
+            "fantasy_points": 38.0,
+            "games": 3,
+        }
+    ]
+    allowed = [
+        {"defense": "NE", "week": 1, "over_norm": 4.0},
+        {"defense": "NE", "week": 2, "over_norm": 4.0},
+        {"defense": "SEA", "week": 1, "over_norm": -4.0},
+        {"defense": "SEA", "week": 2, "over_norm": -4.0},
+    ]
+    board = build_rb_board(
+        season=2026,
+        week=4,
+        stats_season=2026,
+        games=games,
+        player_rows=player_rows,
+        points_allowed=allowed,
+    )
+    row = board["players"][0]
+    assert row["matchup_rank"] == 1
+    assert row["matchup_pts"] > 0
+    assert "RB" in board["matchup_formula"]
+
+    offline = build_rb_board(
+        season=2026, week=4, stats_season=2026, games=games, player_rows=player_rows
+    )
+    assert offline["players"][0]["matchup_pts"] is None
+    assert offline["matchup_formula"] == ""

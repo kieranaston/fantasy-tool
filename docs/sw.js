@@ -1,4 +1,4 @@
-const CACHE = "fantasy-tool-v7";
+const CACHE = "fantasy-tool-v8";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());

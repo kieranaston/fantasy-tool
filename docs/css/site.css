@@ -1343,6 +1343,18 @@ table.draft-table > thead > tr > th {
   pointer-events: none;
 }
 
+.def-matchup-key {
+  font-weight: 700;
+}
+
+.def-matchup-key--soft {
+  color: rgb(21, 128, 61);
+}
+
+.def-matchup-key--tough {
+  color: rgb(185, 28, 28);
+}
+
 .def-point image {
   pointer-events: none;
 }
