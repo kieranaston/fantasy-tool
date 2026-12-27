@@ -45,7 +45,7 @@ Data comes from Sleeper (players, projections, ADP, leagues), nflverse and ffopp
 
 | Workflow | Schedule |
 |----------|----------|
-| Refresh streamers | Daily 15:00 UTC |
+| Refresh streamers | Daily at 07:23, 09:23, 11:23, 13:23 and 15:23 UTC |
 | Refresh player values | Daily 14:00 UTC |
 | Refresh ADP | Manual only |
 
