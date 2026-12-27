@@ -36,5 +36,6 @@ jobs:
             echo "No ADP changes to commit."
           else
             git commit -m "chore: refresh Sleeper ADP [skip ci]"
+            git pull --rebase
             git push
           fi

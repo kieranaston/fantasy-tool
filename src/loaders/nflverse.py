@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import http.client
 import io
 import time
 import urllib.error
@@ -50,10 +51,27 @@ CHART_MIN_GAMES = 2
 USER_AGENT = "fantasy-tool/0.1 (+https://github.com/nflverse)"
 
 
-def _http_get(url: str, *, timeout: float = 180) -> bytes:
+def _http_get(url: str, *, timeout: float = 180, attempts: int = 4) -> bytes:
+    """GET a URL, retrying temporary server and network errors."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except (
+            urllib.error.URLError,
+            http.client.IncompleteRead,
+            TimeoutError,
+            ConnectionError,
+        ) as err:
+            # A 404 and friends will not fix themselves; 429 and 5xx might.
+            permanent = (
+                isinstance(err, urllib.error.HTTPError) and err.code < 500 and err.code != 429
+            )
+            if permanent or attempt == attempts:
+                raise
+            time.sleep(5 * 2 ** (attempt - 1))
+    raise ValueError("attempts must be at least 1")
 
 
 def fetch_schedules(*, seasons: list[int] | None = None) -> list[dict[str, Any]]:
